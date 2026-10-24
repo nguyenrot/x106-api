@@ -4,8 +4,8 @@ version = "0.1.0"
 description = "X106 API — Django + DRF backend for the X106 ecosystem"
 requires-python = ">=3.12"
 dependencies = [
-    "django>=5.2,<5.3",
-    "djangorestframework>=3.15",
+    "django>=5.2.18,<5.3",
+    "djangorestframework>=3.18.3",
     "djangorestframework-simplejwt>=5.5",
     "django-cors-headers>=4.7",
     "django-environ>=0.12",
@@ -15,12 +15,12 @@ dependencies = [
     "mysqlclient>=2.2",
     "bcrypt>=4.2",
     "httpx>=0.28",
-    "pillow>=11.0",
+    "pillow>=13.0.0",
     "markdown>=3.7",
     "gunicorn>=23.0",
     "whitenoise>=6.8",
     "websockets>=13",
-    "pyjwt>=2.9",
+    "pyjwt>=2.15.1",
     "nh3>=0.3.5",
 ]
 
