@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-This is the **Python (Django + DRF + Celery)** API backend for the X106 ecosystem. Port 4000, served at `api.kynguyen.cc`. The repo lives at `/var/www/api` on the VPS and runs as the systemd unit `x106-api.service`. Three siblings — `x106-celery-worker.service` (cafe review agent), `x106-celery-beat.service` (its 08:30 schedule), `x106-terminal-ws.service` (WebSocket bridge on `127.0.0.1:7682` that attaches the admin console's xterm.js to a tmux session; setup in `infra/terminal-ws-setup.md`) and `x106-tmux.service` (the tmux server holding those shells — deliberately **not** restarted by deploys) — replace the old Go `x106-worker` + ttyd combo. The parent ecosystem doc is at `../CLAUDE.md` — read it first for context on the surrounding apps and shared design system.
+This is the **Python (Django + DRF + Celery)** API backend for the X106 ecosystem. Port 4000, served at `api.kynguyen.cc`. The repo lives at `/var/www/api` on the VPS and runs as the systemd unit `x106-api.service`. Two siblings — `x106-terminal-ws.service` (WebSocket bridge on `127.0.0.1:7682` that attaches the admin console's xterm.js to a tmux session; setup in `infra/terminal-ws-setup.md`) and `x106-tmux.service` (the tmux server holding those shells — deliberately **not** restarted by deploys) — replace the old ttyd. There is no Celery worker or beat any more: they only ran the cafe review agent, and `apps.cafe` left on 2026-10-27, its `cafe_*` tables with it. `x106/celery.py` stays for the next background job. The parent ecosystem doc is at `../CLAUDE.md` — read it first for context on the surrounding apps and shared design system.
 
 The Go service was rewritten to Python on 2026-05-09. Old Go source lives in git history under tags `pre-python-rewrite` and earlier — use `git log --oneline -- cmd/ internal/` if you need archaeology.
 
@@ -28,9 +28,9 @@ Local Redis: `docker run --rm -p 6379:6379 redis:7`. MySQL: `docker run --rm -p 
 1. **CI:** spin up MySQL, install `uv`, `uv sync --frozen`, `uv run pytest`, `uv run python manage.py collectstatic`.
 2. **Package:** tar source tree (`pyproject.toml`, `uv.lock`, `manage.py`, `x106/`, `apps/`, `staticfiles/`, `deploy.sh`).
 3. **Ship:** SCP to VPS `/tmp/api-deploy.tar.gz`.
-4. **Apply:** extract into `/var/www/api`, run `uv sync --frozen`, `uv run python manage.py migrate --noinput`, `systemctl restart x106-api x106-celery-worker x106-celery-beat`, curl `/api/v1/health`.
+4. **Apply:** extract into `/var/www/api`, run `uv sync --frozen`, `uv run python manage.py migrate --noinput`, copy changed unit files, `systemctl restart x106-api`, curl `/api/v1/health`, start `x106-tmux` if it isn't running, `systemctl restart x106-terminal-ws`.
 
-End-to-end ~3-4 min (longer than Go because we install deps on the VPS — pays for itself by avoiding glibc-mismatch pain). The two Celery units are restarted only if their unit files exist (`/etc/systemd/system/x106-celery-{worker,beat}.service`), and a missing file logs a warning rather than failing the deploy.
+End-to-end ~3-4 min (longer than Go because we install deps on the VPS — pays for itself by avoiding glibc-mismatch pain). **Every** `infra/systemd/*.service` is installed on the VPS by the deploy: to retire a service, delete its file here too.
 
 Re-trigger / rollback to a branch or tag: `cd /Users/kynguyenpham/X106 && ./deploy.sh api [ref]`. SHA-direct rollback isn't supported by `gh workflow run` — tag the commit first.
 
@@ -45,7 +45,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 mkdir -p /var/lib/x106
 cp /var/www/api/infra/systemd/*.service /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now x106-api x106-celery-worker x106-celery-beat
+systemctl enable --now x106-api x106-tmux x106-terminal-ws
 # Disable the legacy Go worker if still installed:
 systemctl disable --now x106-worker.service 2>/dev/null || true
 ```
@@ -81,7 +81,7 @@ apps/
   vandao/       # Cloud save for the Vấn Đạo game — one JSON blob per player, revision-guarded
   ops/          # admin console cockpit: /admin/ops/{overview,terminals,snippets,services/action} — host metrics, tmux sessions, saved snippets (table ops_prefs), restart/reload/start of pm2 apps + systemd units
 terminal_ws/    # Standalone async daemon — WebSocket bridge (`/terminal/ws?s=<session>`) that runs `tmux new-session -A` in a PTY. Runs as systemd `x106-terminal-ws` (User=root, :7682). Auth via x106_admin JWT cookie. The shells themselves live in `x106-tmux` (socket /run/x106-console/tmux.sock, config terminal_ws/tmux.conf), so reloads, network drops and deploys only detach — sessions keep running. Root shells, no sandbox. Setup in infra/terminal-ws-setup.md.
-infra/systemd/  # production unit files (x106-api, x106-celery-worker, x106-celery-beat, x106-terminal-ws, x106-tmux)
+infra/systemd/  # production unit files (x106-api, x106-terminal-ws, x106-tmux)
 .github/workflows/deploy.yml
 deploy.sh
 ```
@@ -90,7 +90,7 @@ To add a feature: pick the right app, drop a model into `models.py`, a serialize
 
 ### Database — Meta.db_table pinning
 
-We **do not** let Django generate `<app>_<model>` table names. Every model's `Meta.db_table` is pinned to the exact MySQL table name. Legacy ones came from the Go schema (`users`, `vibes`, `site_content`); new ones (`ops_prefs`, `cafe_*`) are plain snake_case Django-owned. Foreign keys to `User` use `db_constraint=False` because the legacy schema dropped FKs (charset/collation mismatch — see git history for the original comment in `internal/database/schema.go`).
+We **do not** let Django generate `<app>_<model>` table names. Every model's `Meta.db_table` is pinned to the exact MySQL table name. Legacy ones came from the Go schema (`users`, `vibes`, `site_content`); new ones (`ops_prefs`) are plain snake_case Django-owned. Foreign keys to `User` use `db_constraint=False` because the legacy schema dropped FKs (charset/collation mismatch — see git history for the original comment in `internal/database/schema.go`).
 
 The old AI-art stack (`artworks`, `llm_jobs`, `llm_usage`, `llm_request_logs`, `llm_conversations*`, `llm_models`, `llm_prompt_versions`, `app_settings`, `app_setting_changes`) was torn down on 2026-05-22 by `apps/core/migrations/0001_drop_legacy_ai.py`. `apps.console` (the Gemini-based AI ops chat that replaced it) and `apps.quotes` (quotes.kynguyen.cc, retired 2026-09-28) followed on 2026-10-04 via `0002_drop_console_quotes.py` — backup at `/root/backups/console-quotes-before-removal-20261004.sql.gz` on the VPS. The only AI left in this API is the cafe agent shelling out to the agy CLI.
 
@@ -132,7 +132,6 @@ Admin-auth (cookie x106_admin OR Bearer with `role:admin`):
 - `GET /admin/content/{app}`, `PUT /admin/content/{app}/{section}`
 - `GET /admin/users`, `POST /admin/users/{id}/{activate|deactivate}`, `DELETE /admin/users/{id}`
 - Ops cockpit (admin console): `GET /admin/ops/overview` (host + pm2 + systemd, cached 5s — systemd units listed in `apps/ops/services/host.py:SYSTEMD_UNITS`, add new backends there), `GET /admin/ops/terminals`, `PATCH|DELETE /admin/ops/terminals/{name}`, `GET|PUT /admin/ops/snippets`, `POST /admin/ops/services/action` (`{kind: pm2|systemd, name, action: restart|reload|start|stop, force?}` — names must be known to the cockpit; `x106-tmux` restart/stop and `x106-terminal-ws` stop need `force` (409 with the reason first); **stop is refused (403)** for nginx, x106-api, mysql and pm2 admin-pkn because nothing on the page could start them again — the overview marks those rows with `stop_blocked`; `x106-api` and `admin-pkn` restarts run detached via `systemd-run` since they serve the request itself → 202)
-- Cafe: CRUD `GET|POST|PATCH|DELETE /admin/cafe/reviews[/{id}]`, `POST /admin/cafe/uploads/image`; **review agent** `POST|GET /admin/cafe/agent/runs[/{id}]` (POST tạo run → Celery `apps.cafe.tasks.run_cafe_agent_now`; client poll). Agent tự chạy 08:30 VN qua beat (`apps.cafe.tasks.generate_cafe_review`), gate env `CAFE_AGENT_ENABLED` (+`CAFE_AGENT_MIN_CONFIDENCE`); pipeline ở `apps/cafe/agent/` (agy CLI web search → validate giọng tổng-hợp/dedup-slug → Nominatim geocode → đăng qua `CafeReviewWriteSerializer`); audit `cafe_agent_runs`. Test: `manage.py run_cafe_agent --dry-run --force`.
 
 OpenAPI schema: `/api/schema/`. Swagger UI: `/api/docs/`.
 

@@ -26,11 +26,9 @@ urlpatterns = [
     path("api/v1/auth/", include("apps.accounts.urls")),
     path("api/v1/users/", include("apps.accounts.users_urls")),
     path("api/v1/", include("apps.content.urls")),
-    path("api/v1/", include("apps.cafe.urls")),
     path("api/v1/admin/", include("apps.accounts.admin_urls")),
     path("api/v1/admin/content/", include("apps.content.admin_urls")),
     path("api/v1/admin/ops/", include("apps.ops.urls")),
-    path("api/v1/admin/cafe/", include("apps.cafe.admin_urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),
 ]
