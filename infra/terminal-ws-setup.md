@@ -12,6 +12,11 @@ client**. The shells live in a separate tmux server, `x106-tmux.service`
 > `auth_request` *and* inside the daemon). Don't expose this beyond the admin
 > cookie gate.
 
+The bridge also checks the WebSocket's `Origin`: only the pages listed in
+`TERMINAL_WS_ORIGINS` (comma-separated, default `https://admin.kynguyen.cc`) may
+connect, everything else gets a 403. nginx passes the header through as it is.
+Set the variable on a dev machine, or when the admin moves to another address.
+
 ## Why two units (tmux since 2026-10-03)
 
 Before, every WebSocket forked its own `bash -l`: a reload, a dropped

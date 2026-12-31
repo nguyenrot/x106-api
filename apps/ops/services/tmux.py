@@ -23,6 +23,7 @@ _FIELDS = (
     "session_attached",
     "session_created",
     "session_activity",
+    "window_activity",
     "session_windows",
     "pane_current_command",
     "pane_current_path",
@@ -74,13 +75,15 @@ def parse_sessions(out: str) -> list[dict]:
         parts = line.split("\t")
         if len(parts) != len(_FIELDS):
             continue
-        name, attached, created, activity, windows, command, path = parts
+        name, attached, created, activity, output, windows, command, path = parts
         rows.append(
             {
                 "name": name,
                 "attached": int(attached or 0),
                 "created_at": _iso(created),
                 "activity_at": _iso(activity),
+                # Last time the session printed something; `activity_at` only moves on input.
+                "output_at": _iso(output),
                 "windows": int(windows or 0),
                 "command": command,
                 "path": path,
