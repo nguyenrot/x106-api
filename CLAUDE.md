@@ -80,7 +80,7 @@ apps/
   content/      # SiteContent (public + admin upsert)
   vandao/       # Cloud save for the Vấn Đạo game — one JSON blob per player, revision-guarded
   ops/          # admin console cockpit: /admin/ops/{overview,terminals,snippets,services/action} — host metrics, tmux sessions, saved snippets (table ops_prefs), restart/reload/start of pm2 apps + systemd units
-terminal_ws/    # Standalone async daemon — WebSocket bridge (`/terminal/ws?s=<session>`) that runs `tmux new-session -A` in a PTY. Runs as systemd `x106-terminal-ws` (User=root, :7682). Auth via x106_admin JWT cookie. The shells themselves live in `x106-tmux` (socket /run/x106-console/tmux.sock, config terminal_ws/tmux.conf), so reloads, network drops and deploys only detach — sessions keep running. Root shells, no sandbox. Setup in infra/terminal-ws-setup.md.
+terminal_ws/    # Standalone async daemon — WebSocket bridge (`/terminal/ws?s=<session>`) that runs `tmux new-session -A` in a PTY. Runs as systemd `x106-terminal-ws` (User=root, :7682). Auth via x106_admin JWT cookie, plus the page's `Origin` (`TERMINAL_WS_ORIGINS`, default the admin console — set it on a dev machine). The shells themselves live in `x106-tmux` (socket /run/x106-console/tmux.sock, config terminal_ws/tmux.conf), so reloads, network drops and deploys only detach — sessions keep running. Root shells, no sandbox. Setup in infra/terminal-ws-setup.md.
 infra/systemd/  # production unit files (x106-api, x106-terminal-ws, x106-tmux)
 .github/workflows/deploy.yml
 deploy.sh

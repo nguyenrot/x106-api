@@ -13,6 +13,7 @@ from django.test import Client
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.ops.services import host, tmux
+from terminal_ws import server as terminal_ws
 
 User = get_user_model()
 
@@ -35,8 +36,8 @@ def _fresh_cache():
 
 def test_parse_tmux_sessions_sorts_by_creation_and_types_fields():
     out = (
-        "logs\t0\t1791040400\t1791040500\t1\tjournalctl\t/var/www\n"
-        "main\t2\t1791040298\t1791040600\t1\tzsh\t/var/www/api\n"
+        "logs\t0\t1791040400\t1791040500\t1791040700\t1\tjournalctl\t/var/www\n"
+        "main\t2\t1791040298\t1791040600\t1791040600\t1\tzsh\t/var/www/api\n"
         "garbage line without tabs\n"
     )
     rows = tmux.parse_sessions(out)
@@ -45,6 +46,12 @@ def test_parse_tmux_sessions_sorts_by_creation_and_types_fields():
     assert rows[0]["command"] == "zsh"
     assert rows[0]["path"] == "/var/www/api"
     assert rows[0]["created_at"].startswith("2026-")
+    # Printing moves output_at on its own, without anyone typing.
+    assert rows[1]["output_at"] > rows[1]["activity_at"]
+
+
+def test_terminal_only_accepts_the_admin_page_by_default():
+    assert terminal_ws.ORIGINS == ["https://admin.kynguyen.cc"]
 
 
 @pytest.mark.parametrize("name", ["main", "sh-2", "logs_x106", "A" * 32])

@@ -30,7 +30,10 @@ a plain disconnect just closes the socket and the client reattaches.
 
 Auth happens once at handshake time: the daemon reads the `x106_admin`
 cookie, verifies the HS256 JWT against `JWT_SECRET`, and rejects with HTTP
-401 before the WebSocket is upgraded.
+401 before the WebSocket is upgraded. The `Origin` header has to be in
+`TERMINAL_WS_ORIGINS` (comma-separated, default: the admin console), else 403 —
+also when it is missing. On a dev machine set it to where the page is opened,
+e.g. `TERMINAL_WS_ORIGINS=http://localhost:3003`.
 """
 
 from __future__ import annotations
@@ -60,6 +63,8 @@ JWT_SECRET = os.environ.get("JWT_SECRET", "x106-dev-secret-change-in-production"
 LISTEN_HOST = os.environ.get("TERMINAL_WS_HOST", "127.0.0.1")
 LISTEN_PORT = int(os.environ.get("TERMINAL_WS_PORT", "7682"))
 MAX_FRAME_BYTES = 1 << 20  # 1 MiB
+# Pages allowed to connect. Empty means nobody, not everybody.
+ORIGINS = [o for o in os.environ.get("TERMINAL_WS_ORIGINS", "https://admin.kynguyen.cc").split(",") if o]
 
 TMUX_BIN = os.environ.get("TERMINAL_WS_TMUX", "/usr/bin/tmux")
 # Same default as apps/ops/services/tmux.py — keep the two in sync.
@@ -464,6 +469,7 @@ async def main() -> None:
         LISTEN_HOST,
         LISTEN_PORT,
         process_request=process_request,
+        origins=ORIGINS,
         max_size=MAX_FRAME_BYTES,
         ping_interval=20,
         ping_timeout=20,
