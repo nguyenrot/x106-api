@@ -4,7 +4,6 @@ from datetime import timedelta
 from pathlib import Path
 
 import environ
-from celery.schedules import crontab
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -34,7 +33,6 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.content",
     "apps.ops",
-    "apps.cafe",
 ]
 
 MIDDLEWARE = [
@@ -112,8 +110,6 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 
-# Local fallback for uploaded images when GitHub/jsDelivr isn't configured
-# (dev). In prod, CAFE_IMAGE_GITHUB_* is set and uploads never touch disk.
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
@@ -138,25 +134,6 @@ X106_ADMIN_COOKIE_MAX_AGE = int(timedelta(hours=8).total_seconds())
 GOOGLE_OAUTH_CLIENT_ID = env.str("GOOGLE_OAUTH_CLIENT_ID", default="")
 GOOGLE_OAUTH_CLIENT_SECRET = env.str("GOOGLE_OAUTH_CLIENT_SECRET", default="")
 GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
-
-# ─── Public image hosting (apps.cafe uploads) ─────────────────────────────
-#
-# Cafe review covers/gallery are pushed to a public GitHub repo and served via
-# jsDelivr when a token is set; otherwise they fall back to local MEDIA_ROOT.
-# Set CAFE_IMAGE_GITHUB_TOKEN (a fine-grained PAT with Contents:write on the
-# repo) in /var/www/api/.env on the VPS.
-CAFE_IMAGE_GITHUB_TOKEN = env.str("CAFE_IMAGE_GITHUB_TOKEN", default="")
-CAFE_IMAGE_GITHUB_REPO = env.str("CAFE_IMAGE_GITHUB_REPO", default="nguyenrot/cafe-image")
-CAFE_IMAGE_GITHUB_BRANCH = env.str("CAFE_IMAGE_GITHUB_BRANCH", default="main")
-
-# Origin prepended to a local MEDIA_URL path when an image URL has to work from
-# another host (the frontends are on *.kynguyen.cc, the API is not). Only the
-# local-storage fallback needs it — jsDelivr URLs are already absolute. Kept as
-# a setting rather than derived from the request because the same URLs are
-# minted from Celery tasks and management commands, where there is no request,
-# and the value has to match byte-for-byte across all three (it is the join key
-# between `cafe_reviews` and `cafe_images`).
-PUBLIC_MEDIA_ORIGIN = env.str("PUBLIC_MEDIA_ORIGIN", default="https://api.kynguyen.cc")
 
 # ─── Service tokens ───────────────────────────────────────────────────────
 #
@@ -228,12 +205,9 @@ SPECTACULAR_SETTINGS = {
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
     "http://localhost:3003",
-    "http://localhost:3006",
-    "http://localhost:3010",
+    "https://kynguyen.dev",
     "https://kynguyen.cc",
-    "https://me.kynguyen.cc",
     "https://admin.kynguyen.cc",
-    "https://cafe.kynguyen.cc",
 ]
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_HEADERS = ["content-type", "authorization"]
@@ -249,20 +223,7 @@ CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_TASK_ACKS_LATE = True
 CELERY_TASK_TRACK_STARTED = True
 CELERY_TIMEZONE = TIME_ZONE
-CELERY_BEAT_SCHEDULE = {
-    # 08:30 giờ Việt Nam — agent tổng hợp 1 bài review quán cà phê Đà Nẵng
-    # (no-op khi CAFE_AGENT_ENABLED=false).
-    "cafe-agent-daily-review": {
-        "task": "apps.cafe.tasks.generate_cafe_review",
-        "schedule": crontab(hour=8, minute=30),
-        "args": ("daily",),
-    },
-}
-
-# ─── Cafe review agent ────────────────────────────────────────────────────
-
-CAFE_AGENT_ENABLED = env.bool("CAFE_AGENT_ENABLED", default=False)
-CAFE_AGENT_MIN_CONFIDENCE = env.float("CAFE_AGENT_MIN_CONFIDENCE", default=0.7)
+CELERY_BEAT_SCHEDULE: dict = {}
 
 # ─── Logging ──────────────────────────────────────────────────────────────
 

@@ -26,8 +26,6 @@ SYSTEMD_UNITS: tuple[str, ...] = (
     "postgresql@17-main",
     "redis-server",
     "x106-api",
-    "x106-celery-worker",
-    "x106-celery-beat",
     "x106-terminal-ws",
     "x106-tmux",
     "lattice-api",
@@ -38,6 +36,8 @@ SYSTEMD_UNITS: tuple[str, ...] = (
     "lumi-celery-beat",
     "mcp-api",
     "drive-api",
+    "kn-api",
+    "ssi-bot",
 )
 
 _PATH = "/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"

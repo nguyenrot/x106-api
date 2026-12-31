@@ -11,8 +11,8 @@ cp /var/www/api/infra/systemd/*.service /etc/systemd/system/
 systemctl disable --now x106-worker.service 2>/dev/null || true
 
 systemctl daemon-reload
-systemctl enable --now x106-api x106-celery-worker x106-celery-beat x106-terminal-ws
-systemctl status x106-api x106-celery-worker x106-celery-beat x106-terminal-ws
+systemctl enable --now x106-api x106-tmux x106-terminal-ws
+systemctl status x106-api x106-tmux x106-terminal-ws
 ```
 
 `x106-terminal-ws.service` runs the WebSocket bridge that powers the admin
